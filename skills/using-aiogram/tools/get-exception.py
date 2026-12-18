@@ -16,6 +16,7 @@ from _common import (
     aiogram_versions,
     emit_json,
     import_module,
+    instance_members,
     resolve,
     run,
     wrap,
@@ -44,6 +45,12 @@ def describe(cls: type, pool: dict[str, type]) -> dict[str, Any]:
     subclasses = sorted(
         name for name, other in pool.items() if other is not cls and issubclass(other, cls)
     )
+    attributes = set(instance_members(cls))
+    for base in cls.__mro__:
+        attributes.update(inspect.get_annotations(base))
+    attributes.update(
+        name for name, member in inspect.getmembers(cls) if isinstance(member, property)
+    )
     return {
         "name": cls.__name__,
         "summary": " ".join((cls.__doc__ or "").split()),
@@ -51,11 +58,7 @@ def describe(cls: type, pool: dict[str, type]) -> dict[str, Any]:
         "mro": [base.__name__ for base in cls.__mro__ if base is not object],
         "subclasses": subclasses,
         "signature": signature,
-        "attributes": sorted(
-            name
-            for name, member in inspect.getmembers(cls)
-            if not name.startswith("_") and isinstance(member, property)
-        ),
+        "attributes": sorted(name for name in attributes if not name.startswith("_")),
     }
 
 
@@ -132,7 +135,7 @@ def main() -> int:
     print(f"mro:        {' -> '.join(record['mro'])}")
     print(f"signature:  {record['name']}{record['signature']}")
     if record["attributes"]:
-        print(f"properties: {', '.join(record['attributes'])}")
+        print(f"attributes: {', '.join(record['attributes'])}")
     if record["subclasses"]:
         print(f"subclasses: {', '.join(record['subclasses'])}")
     if record["summary"]:

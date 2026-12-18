@@ -48,10 +48,12 @@ def shortcuts(cls: type) -> list[dict[str, str]]:
         if not module.startswith("aiogram."):
             continue
         try:
-            signature = str(inspect.signature(member))
+            sig = inspect.signature(member)
+            signature = str(sig)
+            returns = render_annotation(sig.return_annotation)
         except (TypeError, ValueError):  # pragma: no cover - defensive
             signature = "(...)"
-        returns = render_annotation(inspect.signature(member).return_annotation)
+            returns = "unknown"
         found.append({"name": name, "signature": signature, "returns": returns})
     return sorted(found, key=lambda row: row["name"])
 
@@ -82,6 +84,7 @@ def main() -> int:
         epilog=(
             "examples:\n"
             "  python using-aiogram/tools/get-type.py Message\n"
+            "  python using-aiogram/tools/get-type.py Message --shortcut answer\n"
             "  python using-aiogram/tools/get-type.py CallbackQuery --shortcuts\n"
             "  python using-aiogram/tools/get-type.py --list"
         ),
@@ -90,12 +93,16 @@ def main() -> int:
     parser.add_argument("name", nargs="?", help="type name, e.g. Message")
     parser.add_argument("--json", action="store_true", help="emit a machine-readable record")
     parser.add_argument("--list", action="store_true", help="print every type name and exit")
-    parser.add_argument(
+    view = parser.add_mutually_exclusive_group()
+    view.add_argument(
+        "--shortcut", metavar="NAME", help="show one complete shortcut signature, e.g. answer"
+    )
+    view.add_argument(
         "--shortcuts",
         action="store_true",
         help="print only the shortcut methods (message.answer, callback.answer, ...)",
     )
-    parser.add_argument(
+    view.add_argument(
         "--fields-only",
         action="store_true",
         help="print only the pydantic fields, skipping shortcuts",
@@ -114,6 +121,15 @@ def main() -> int:
         return EXIT_OK
 
     matched = resolve(args.name, list(classes))
+    if args.shortcut:
+        by_name = {row["name"]: row for row in shortcuts(classes[matched])}
+        shortcut = by_name[resolve(args.shortcut, by_name)]
+        if args.json:
+            emit_json(shortcut)
+        else:
+            print(f"{matched}.{shortcut['name']}{shortcut['signature']}")
+        return EXIT_OK
+
     record = describe(classes[matched])
 
     if args.json:
@@ -146,7 +162,8 @@ def main() -> int:
         if not rows:
             print("  (none - this type has no aiogram shortcuts)")
         for row in rows:
-            print(f"  {row['name']}{_trim(row['signature'])} -> {row['returns']}")
+            parameters = row["signature"].partition(" -> ")[0]
+            print(f"  {row['name']}{_trim(parameters)} -> {row['returns']}")
     return EXIT_OK
 
 

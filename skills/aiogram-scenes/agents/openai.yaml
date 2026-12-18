@@ -1,4 +1,4 @@
 interface:
-  display_name: "aiogram scenes"
-  short_description: "class-based wizards (experimental API)"
-  default_prompt: "use $aiogram-scenes to build this wizard flow."
+  display_name: "aiogram: Scenes and wizards"
+  short_description: "Check experimental SceneWizard transitions"
+  default_prompt: "Use $aiogram-scenes to trace what Back restores in this wizard."

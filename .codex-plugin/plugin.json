@@ -1,7 +1,7 @@
 {
   "name": "aiogram-skills",
-  "version": "0.1.0",
-  "description": "sixteen verified Agent Skills for building Telegram bots with aiogram 3.x, plus executable lookup tools that read the installed package",
+  "version": "0.2.0",
+  "description": "Build, debug and test Telegram bots against the project's own aiogram 3 installation.",
   "author": {
     "name": "ballisarium",
     "url": "https://github.com/ballisarium"
@@ -19,17 +19,17 @@
   ],
   "skills": "./skills/",
   "interface": {
-    "displayName": "aiogram skills",
-    "shortDescription": "build Telegram bots with aiogram 3.x",
-    "longDescription": "Sixteen focused skills covering aiogram 3.x, plus eight lookup tools that inspect the aiogram installed in your project. Verified against aiogram 3.31.0 and Telegram Bot API 10.3 on 2026-09-07.",
+    "displayName": "aiogram for Telegram bots",
+    "shortDescription": "Build and debug Telegram bots with aiogram 3",
+    "longDescription": "Choose a focused guide for the current task, inspect real signatures and defaults in the bot's Python environment, and test handler behaviour offline. Includes 16 skills, optional examples and 8 Python tools. No running bot or Telegram credentials required.",
     "developerName": "ballisarium",
     "category": "developer tools",
     "capabilities": [],
     "defaultPrompt": [
-      "build a Telegram bot with aiogram 3.",
-      "add an FSM flow with inline keyboard navigation to this bot.",
-      "migrate this aiogram 2.x bot to aiogram 3.",
-      "why does this aiogram handler never fire?"
+      "Build a Telegram bot with aiogram 3 and a /start command.",
+      "Why does /cancel get saved as the user's name?",
+      "Fix the spinning inline button without sending another message.",
+      "Test this bot's menu without connecting to Telegram."
     ]
   }
 }

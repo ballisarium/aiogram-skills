@@ -1,4 +1,4 @@
 interface:
-  display_name: "aiogram formatting"
-  short_description: "safe message text and entities"
-  default_prompt: "use $aiogram-formatting to format this message safely."
+  display_name: "aiogram: Message formatting"
+  short_description: "Fix escaping, captions and entity offsets"
+  default_prompt: "Use $aiogram-formatting to format a caption that includes emoji and user input."

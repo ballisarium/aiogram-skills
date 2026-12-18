@@ -1,4 +1,4 @@
 interface:
-  display_name: "aiogram routing"
-  short_description: "register handlers and fix dead routes"
-  default_prompt: "use $aiogram-routing to work out why this handler never fires."
+  display_name: "aiogram: Handler routing"
+  short_description: "Trace a missing or shadowed handler"
+  default_prompt: "Use $aiogram-routing to find which handler consumes this update and why."

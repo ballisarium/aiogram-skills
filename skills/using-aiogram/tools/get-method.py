@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import inspect
 import sys
 from pathlib import Path
 from typing import Any
@@ -49,9 +50,13 @@ def describe(cls: type) -> dict[str, Any]:
     source = ""
     if "Source: " in doc:
         doc, _, source = doc.partition("Source: ")
+    wire = getattr(cls, "__api_method__", None)
+    shortcut = getattr(import_module("aiogram").Bot, _snake(wire), None)
     return {
         "class": cls.__name__,
-        "api_method": getattr(cls, "__api_method__", None),
+        "api_method": wire,
+        "bot_method": shortcut.__name__ if shortcut else None,
+        "bot_signature": str(inspect.signature(shortcut)) if shortcut else None,
         "returns": render_annotation(getattr(cls, "__returning__", None)),
         "summary": doc.strip(),
         "documentation": source.strip(),
@@ -119,6 +124,10 @@ def main() -> int:
 
     required = [row for row in record["fields"] if row["required"]]
     optional = [row for row in record["fields"] if not row["required"]]
+    if record["bot_method"]:
+        print(f"Bot.{record['bot_method']}{record['bot_signature']}")
+        print()
+    print("Method model fields (the Bot signature and Telegram conditions can differ):")
     print(f"required arguments ({len(required)}):")
     print_field_rows(required)
     print()
@@ -128,7 +137,8 @@ def main() -> int:
     print(f"returns: {record['returns']}")
     print()
     print("call styles:")
-    print(f"  await bot.{_snake(record['api_method'])}(...)          # Bot shortcut")
+    if record["bot_method"]:
+        print(f"  await bot.{record['bot_method']}(...)          # Bot shortcut")
     print(f"  await bot(aiogram.methods.{record['class']}(...))   # explicit method object")
     return EXIT_OK
 

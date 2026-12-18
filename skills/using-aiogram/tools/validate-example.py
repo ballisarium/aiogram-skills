@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Extract Python examples from Markdown and verify them against installed aiogram.
+"""Check Python examples in trusted Markdown against installed aiogram.
 
 Every fenced ``python`` block in a skill is checked. By default a block is
-*executed* in an isolated subprocess with networking disabled, which proves that
-the imports resolve, the decorators accept their filters, and the builders accept
-their arguments. Blocks are never executed against Telegram: the module runs
+*executed* in a subprocess that blocks ordinary socket connections. This is not
+a sandbox: even --no-run imports modules in the parent. The module runs
 under a non-``__main__`` name, so an ``if __name__ == "__main__":`` guard keeps
 ``run_polling`` and friends from ever starting.
 
 Per-block behaviour is set with an HTML comment on the line before the fence:
 
 * ``<!-- example: run -->``    execute the block (this is the default)
-* ``<!-- example: static -->`` syntax and import resolution only, no execution
+* ``<!-- example: static -->`` syntax, imports, attributes and declared API calls
 * ``<!-- example: skip -->``   syntax only; use for deliberate anti-patterns
 """
 
@@ -26,16 +25,14 @@ import re
 import subprocess
 import sys
 import tempfile
-import textwrap
 import typing
 from dataclasses import dataclass, field
-from functools import cache
 from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _common import EXIT_NOT_FOUND, EXIT_OK, ToolError, emit_json, run
+from _common import EXIT_NOT_FOUND, EXIT_OK, ToolError, emit_json, instance_members, run
 
 FENCE = re.compile(r"^```(?P<info>[^\n]*)$")
 MARKER = re.compile(r"<!--\s*example:\s*(?P<mode>run|static|skip)\s*-->")
@@ -184,19 +181,26 @@ def check_imports(block: Block) -> str | None:
             continue
         if hasattr(module, attribute):
             continue
-        if importlib.util.find_spec(f"{module_name}.{attribute}") is not None:
+        if hasattr(module, "__path__") and importlib.util.find_spec(f"{module_name}.{attribute}"):
             continue
         problems.append(f"{module_name!r} has no attribute {attribute!r}")
     return "; ".join(problems) if problems else None
 
 
-def _known_symbols(source: str) -> dict[str, type]:
-    """Map local names bound by imports to the aiogram classes they refer to."""
+def _known_symbols(tree: ast.Module) -> dict[str, type]:
+    """Track imported aiogram classes only when the snippet doesn't rebind the name."""
     symbols: dict[str, type] = {}
-    for node in ast.walk(ast.parse(source)):
+    rebound: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            rebound.add(node.id)
+        elif isinstance(node, ast.arg):
+            rebound.add(node.arg)
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            rebound.add(node.name)
         if not isinstance(node, ast.ImportFrom):
             continue
-        if not node.module or not node.module.startswith("aiogram") or node.level:
+        if not node.module or node.module.partition(".")[0] != "aiogram" or node.level:
             continue
         try:
             module = importlib.import_module(node.module)
@@ -206,7 +210,7 @@ def _known_symbols(source: str) -> dict[str, type]:
             obj = getattr(module, alias.name, None)
             if isinstance(obj, type):
                 symbols[alias.asname or alias.name] = obj
-    return symbols
+    return {name: cls for name, cls in symbols.items() if name not in rebound}
 
 
 def _model_fields(cls: type) -> dict[str, Any]:
@@ -236,42 +240,51 @@ def _field_type(cls: type, attribute: str) -> type | None:
     return resolved if _model_fields(resolved) else None
 
 
-@cache
-def _instance_members(cls: type) -> frozenset[str]:
-    """Read constructor assignments without instantiating a bot, session or storage."""
-    members: set[str] = set()
-    for base in cls.__mro__:
-        constructor = base.__dict__.get("__init__")
-        if constructor is None:
-            continue
-        try:
-            tree = ast.parse(textwrap.dedent(inspect.getsource(constructor)))
-        except (OSError, TypeError, IndentationError, SyntaxError):
-            continue
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.Attribute)
-                and isinstance(node.ctx, ast.Store)
-                and isinstance(node.value, ast.Name)
-                and node.value.id == "self"
-            ):
-                members.add(node.attr)
-    return frozenset(members)
-
-
 def _member_exists(cls: type, attribute: str) -> bool:
     """True when ``attribute`` is a real field, shortcut, or class member of ``cls``.
 
     Pydantic v2 keeps declared fields out of the class namespace, so ``hasattr`` alone
     reports false negatives for things like ``Message.text``. Check ``model_fields`` too.
     """
-    if hasattr(cls, attribute) or attribute in _instance_members(cls):
+    if hasattr(cls, attribute) or attribute in instance_members(cls):
         return True
     return any(attribute in _model_fields(base) for base in cls.__mro__)
 
 
+def _check_call(call: ast.Call, target: Any) -> str | None:
+    """Check explicit arguments, without evaluating values or guessing unpacked data."""
+    if inspect.isclass(target) and target.__module__.startswith("aiogram.methods."):
+        args = call.args
+    elif inspect.isfunction(target) and target.__module__.startswith(
+        ("aiogram.client.bot", "aiogram.types.")
+    ):
+        args = [call.func, *call.args]  # placeholder for self on an unbound method
+    else:
+        return None
+    if any(isinstance(arg, ast.Starred) for arg in call.args):
+        return None
+    try:
+        signature = inspect.signature(target)
+    except (TypeError, ValueError):
+        return None
+    # Both TelegramMethod and shortcuts can swallow typos via **extra_data / **kwargs.
+    # Examples should use parameters declared by the installed version.
+    declared = signature.replace(
+        parameters=[
+            p for p in signature.parameters.values() if p.kind != inspect.Parameter.VAR_KEYWORD
+        ]
+    )
+    kwargs = {kw.arg: kw.value for kw in call.keywords if kw.arg is not None}
+    bind = declared.bind if len(kwargs) == len(call.keywords) else declared.bind_partial
+    try:
+        bind(*args, **kwargs)
+    except TypeError as exc:
+        return f"{target.__qualname__} (block line {call.lineno}): {exc}"
+    return None
+
+
 def check_attributes(block: Block) -> str | None:
-    """Verify attribute access on aiogram-annotated parameters.
+    """Verify method models and calls on aiogram-annotated parameters.
 
     Handler bodies are not executed by :func:`execute` -- the decorator only registers
     them -- so a typo like ``message.answr(...)`` would otherwise slip through. This
@@ -280,12 +293,18 @@ def check_attributes(block: Block) -> str | None:
     function are skipped, so shadowing cannot produce a false positive.
     """
     tree = ast.parse(block.source)
-    symbols = _known_symbols(block.source)
+    symbols = _known_symbols(tree)
     if not symbols:
         return None
 
     problems: list[str] = []
     for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and (error := _check_call(node, symbols.get(node.func.id)))
+        ):
+            problems.append(error)
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
 
@@ -299,15 +318,11 @@ def check_attributes(block: Block) -> str | None:
             continue
 
         for inner in ast.walk(node):
-            # Reassignment rebinds the name to an unknown type.
-            target = None
-            if isinstance(inner, ast.Assign):
-                target = inner.targets
-            elif isinstance(inner, ast.AnnAssign | ast.AugAssign):
-                target = [inner.target]
-            for item in target or []:
-                if isinstance(item, ast.Name):
-                    typed.pop(item.id, None)
+            # Don't guess past a reassignment or a nested function's own parameter.
+            if isinstance(inner, ast.Name) and isinstance(inner.ctx, ast.Store):
+                typed.pop(inner.id, None)
+            if isinstance(inner, ast.arg) and inner not in arguments:
+                typed.pop(inner.arg, None)
 
             # isinstance() narrowing means later attribute access is against the
             # narrowed type, not the annotation. Stop tracking rather than guess.
@@ -321,6 +336,15 @@ def check_attributes(block: Block) -> str | None:
                 typed.pop(inner.args[0].id, None)
 
         for inner in ast.walk(node):
+            if (
+                isinstance(inner, ast.Call)
+                and isinstance(inner.func, ast.Attribute)
+                and isinstance(inner.func.value, ast.Name)
+            ):
+                owner = typed.get(inner.func.value.id)
+                member = getattr(owner, inner.func.attr, None) if owner else None
+                if error := _check_call(inner, member):
+                    problems.append(error)
             if not isinstance(inner, ast.Attribute):
                 continue
 
@@ -380,7 +404,7 @@ def execute(block: Block) -> str | None:
 
 
 def _child_env() -> dict[str, str]:
-    """Environment for the example subprocess: fake secrets, no real ones."""
+    """Replace common token variables. Not a security boundary for untrusted examples."""
     import os
 
     env = {
@@ -413,12 +437,12 @@ def check(block: Block) -> Result:
         return Result(block, "FAIL", attribute_error)
 
     if block.mode == "static":
-        return Result(block, "PASS", "syntax + imports + attributes (marked static)")
+        return Result(block, "PASS", "syntax + imports + attributes + calls (marked static)")
 
     runtime_error = execute(block)
     if runtime_error:
         return Result(block, "FAIL", runtime_error)
-    return Result(block, "PASS", "syntax + imports + attributes + execution")
+    return Result(block, "PASS", "syntax + imports + attributes + calls + execution")
 
 
 def collect(paths: list[Path]) -> list[Path]:
@@ -440,19 +464,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         prog="validate-example.py",
         description=(
-            "Extract fenced python blocks from Markdown and verify them against the "
-            "installed aiogram: syntax, import resolution, and (by default) execution "
-            "in a subprocess with networking blocked. Exits 1 if any block fails."
+            "Extract fenced python blocks from trusted Markdown and verify them against the "
+            "installed aiogram: syntax, imports, declared API calls, and (by default) execution "
+            "in a subprocess. Not a sandbox: even --no-run imports modules. Exits 1 on failure."
         ),
         epilog=(
             "block modes, set with an HTML comment above the fence:\n"
             "  <!-- example: run -->     execute the block (default)\n"
-            "  <!-- example: static -->  syntax and imports only\n"
+            "  <!-- example: static -->  check imports and API usage without execution\n"
             "  <!-- example: skip -->    syntax only, for deliberate anti-patterns\n"
             "\n"
             "examples:\n"
             "  python using-aiogram/tools/validate-example.py .\n"
-            "  python using-aiogram/tools/validate-example.py aiogram-fsm/SKILL.md -v"
+            "  python using-aiogram/tools/validate-example.py aiogram-callback-data/SKILL.md -v"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

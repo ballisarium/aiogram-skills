@@ -83,7 +83,7 @@ def main() -> int:
             "examples:\n"
             "  python using-aiogram/tools/search-source.py resolve_used_update_types\n"
             "  python using-aiogram/tools/search-source.py 'class .*Middleware' --regex\n"
-            "  python using-aiogram/tools/search-source.py retry_after --in fsm"
+            "  python using-aiogram/tools/search-source.py retry_after --in client/session"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

@@ -1,4 +1,4 @@
 interface:
-  display_name: "aiogram media groups"
-  short_description: "send and receive albums"
-  default_prompt: "use $aiogram-media-groups to handle these albums."
+  display_name: "aiogram: Media albums"
+  short_description: "Collect incoming albums or send media groups"
+  default_prompt: "Use $aiogram-media-groups to handle a batch of photos as one submission."
