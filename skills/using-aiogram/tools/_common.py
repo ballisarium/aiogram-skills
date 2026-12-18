@@ -24,6 +24,7 @@ import textwrap
 import types
 import typing
 from collections.abc import Iterable, Sequence
+from functools import cache
 from typing import Any, NoReturn
 
 EXIT_OK = 0
@@ -32,8 +33,8 @@ EXIT_NO_AIOGRAM = 3
 
 _INSTALL_HINT = (
     "aiogram is not importable in this environment.\n"
-    "Install it into the interpreter you are running these tools with:\n"
-    "    python -m pip install 'aiogram==3.31.0'"
+    "Run this tool with the bot project's Python interpreter. Check the project's "
+    "dependency files before choosing a version."
 )
 
 
@@ -91,6 +92,29 @@ def public_classes(module: types.ModuleType, base: type) -> dict[str, type]:
     return found
 
 
+@cache
+def instance_members(cls: type) -> frozenset[str]:
+    """Read constructor assignments without instantiating a bot, session or storage."""
+    members: set[str] = set()
+    for base in cls.__mro__:
+        constructor = base.__dict__.get("__init__")
+        if constructor is None:
+            continue
+        try:
+            tree = ast.parse(textwrap.dedent(inspect.getsource(constructor)))
+        except (OSError, TypeError, IndentationError, SyntaxError):
+            continue
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.ctx, ast.Store)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "self"
+            ):
+                members.add(node.attr)
+    return frozenset(members)
+
+
 def field_docs(cls: type) -> dict[str, str]:
     """Extract per-attribute docstrings from a class body using :mod:`ast`.
 
@@ -130,6 +154,8 @@ def field_docs(cls: type) -> dict[str, str]:
 
 def render_annotation(annotation: Any) -> str:
     """Render a type annotation compactly, stripping module paths from aiogram names."""
+    if annotation is inspect.Signature.empty:
+        return "unknown"
     if annotation is None or annotation is type(None):
         return "None"
     if isinstance(annotation, type):
@@ -137,6 +163,9 @@ def render_annotation(annotation: Any) -> str:
     origin = typing.get_origin(annotation)
     if origin is not None:
         args = typing.get_args(annotation)
+        if origin is typing.Literal:
+            values = ", ".join(repr(getattr(arg, "value", arg)) for arg in args)
+            return f"Literal[{values}]"
         rendered = [render_annotation(arg) for arg in args]
         if origin in (typing.Union, types.UnionType):
             return " | ".join(dict.fromkeys(rendered))
@@ -154,12 +183,15 @@ def model_field_rows(model: type) -> list[dict[str, Any]]:
     docs = field_docs(model)
     rows: list[dict[str, Any]] = []
     for name, info in fields.items():
+        extra = info.json_schema_extra
         rows.append(
             {
                 "name": name,
                 "required": bool(info.is_required()),
                 "type": render_annotation(info.annotation),
                 "alias": info.alias,
+                "deprecated": bool(getattr(info, "deprecated", None))
+                or (isinstance(extra, dict) and extra.get("deprecated") is True),
                 "description": docs.get(name, ""),
             }
         )
@@ -175,7 +207,8 @@ def print_field_rows(rows: Sequence[dict[str, Any]], indent: str = "  ") -> None
     for row in rows:
         marker = "" if row["required"] else "?"
         alias = f"  (wire name: {row['alias']})" if row["alias"] else ""
-        print(f"{indent}{row['name']}{marker}: {row['type']}{alias}")
+        deprecated = "  [deprecated]" if row["deprecated"] else ""
+        print(f"{indent}{row['name']}{marker}: {row['type']}{alias}{deprecated}")
         if row["description"]:
             print(wrap(row["description"], indent + "    "))
 

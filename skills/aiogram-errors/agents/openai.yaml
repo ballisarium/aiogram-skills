@@ -1,4 +1,4 @@
 interface:
-  display_name: "aiogram errors"
-  short_description: "diagnose and handle Telegram errors"
-  default_prompt: "use $aiogram-errors to handle this Telegram exception."
+  display_name: "aiogram: Bot API errors"
+  short_description: "Diagnose failures without duplicating sends"
+  default_prompt: "Use $aiogram-errors to handle a timeout without sending the result twice."

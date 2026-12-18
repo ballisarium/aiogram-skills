@@ -1,4 +1,4 @@
 interface:
-  display_name: "aiogram keyboards"
-  short_description: "inline and reply menus"
-  default_prompt: "use $aiogram-keyboards to build this menu."
+  display_name: "aiogram: Keyboards and menus"
+  short_description: "Build buttons and update menus in place"
+  default_prompt: "Use $aiogram-keyboards to paginate this inline menu without sending extra messages."

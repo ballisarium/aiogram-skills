@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Look up an aiogram filter, its constructor signature, and what it injects."""
+"""Look up an aiogram filter, its constructor signature and declared return type."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def describe(name: str, obj: Any) -> dict[str, Any]:
     if inspect.isclass(obj):
         record["bases"] = [base.__name__ for base in obj.__bases__]
         try:
-            record["signature"] = f"{name}{inspect.signature(obj.__init__)}".replace("(self, ", "(")
+            record["signature"] = f"{name}{inspect.signature(obj)}"
         except (TypeError, ValueError):
             record["signature"] = f"{name}(...)"
         # Read __call__ off the class itself so we inspect the filter's own
@@ -61,7 +61,8 @@ def describe(name: str, obj: Any) -> dict[str, Any]:
         except (TypeError, ValueError):  # pragma: no cover - defensive
             record["signature"] = f"{name}(...)"
     else:
-        record["value"] = repr(obj)
+        # Membership markers expose the actual transition via str(), not repr().
+        record["value"] = str(obj)
     return record
 
 
@@ -70,8 +71,7 @@ def main() -> int:
         prog="get-filter.py",
         description=(
             "Describe an aiogram filter from the installed package: constructor "
-            "signature, base classes, and (for filters that inject data into handlers) "
-            "the object the handler receives. Also covers the exported sentinel "
+            "signature, base classes and declared return type. Also covers the exported sentinel "
             "constants used with ChatMemberUpdatedFilter."
         ),
         epilog=(

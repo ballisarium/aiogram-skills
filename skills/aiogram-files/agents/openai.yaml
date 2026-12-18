@@ -1,4 +1,4 @@
 interface:
-  display_name: "aiogram files"
-  short_description: "uploads, downloads, and file_id reuse"
-  default_prompt: "use $aiogram-files to send and cache this file."
+  display_name: "aiogram: File transfers"
+  short_description: "Send, download or reuse Telegram files"
+  default_prompt: "Use $aiogram-files to resend this PDF with the right Telegram file identifier."

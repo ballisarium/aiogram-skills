@@ -1,163 +1,120 @@
 # aiogram-skills
 
-Agent Skills for building Telegram bots with [aiogram](https://github.com/aiogram/aiogram) 3.x.
+16 Agent Skills for writing, debugging and reviewing Telegram bots with aiogram 3.
+Ask about the bot in your own words. The agent can pick a short guide for the task,
+check the actual Python API and open a runnable example only when needed.
 
-Sixteen skills and eight lookup tools. The tools inspect the aiogram installed in your project.
-The skills were verified against aiogram 3.31.0 and Telegram Bot API 10.3 on 2026-09-07.
+## Install
 
-## skills
+Choose **one** installation method. No bot token or running Telegram service is required.
 
-### entry point
+### Codex plugin
 
-| Skill | Covers |
-|---|---|
-| [**using-aiogram**](./skills/using-aiogram/SKILL.md) | compact entry point that selects a focused sibling; the full bootstrap, lifecycle, API and migration guide is loaded on demand |
-
-### siblings
-
-| Skill | Covers |
-|---|---|
-| [aiogram-routing](./skills/aiogram-routing/SKILL.md) | routers, observers, registration order, propagation, `allowed_updates`, `feed_update` |
-| [aiogram-filters](./skills/aiogram-filters/SKILL.md) | magic `F`, `Command`, `StateFilter`, `MagicData`, membership transitions, custom `BaseFilter` |
-| [aiogram-middlewares](./skills/aiogram-middlewares/SKILL.md) | inner vs outer middleware, workflow data as DI, reserved keys, flags |
-| [aiogram-fsm](./skills/aiogram-fsm/SKILL.md) | `StatesGroup`, `FSMContext`, storages, `StorageKey`, `FSMStrategy`, isolation, stale-state recovery |
-| [aiogram-scenes](./skills/aiogram-scenes/SKILL.md) | the class-based wizard API — **marked experimental upstream** |
-| [aiogram-callback-data](./skills/aiogram-callback-data/SKILL.md) | typed payloads, the 64-**byte** budget, packable types, stale buttons |
-| [aiogram-keyboards](./skills/aiogram-keyboards/SKILL.md) | inline and reply builders, layout, pagination, edit-vs-send |
-| [aiogram-formatting](./skills/aiogram-formatting/SKILL.md) | entity-based text, HTML/MarkdownV2, escaping, UTF-16 offsets |
-| [aiogram-files](./skills/aiogram-files/SKILL.md) | upload sources, downloads, `file_id` vs `file_unique_id`, caching |
-| [aiogram-media-groups](./skills/aiogram-media-groups/SKILL.md) | sending albums, and aggregating incoming ones (no built-in support) |
-| [aiogram-webhooks](./skills/aiogram-webhooks/SKILL.md) | aiohttp integration, secret tokens, IP filtering, multi-bot, troubleshooting |
-| [aiogram-errors](./skills/aiogram-errors/SKILL.md) | the exception tree, `@router.error`, reading `TelegramBadRequest` messages, retry policy |
-| [aiogram-rate-limits](./skills/aiogram-rate-limits/SKILL.md) | `TelegramRetryAfter`, Telegram's documented limits, broadcasting, throttling patterns |
-| [aiogram-streaming](./skills/aiogram-streaming/SKILL.md) | Bot API 10.x message drafts and rich messages, edit throttling, chat actions |
-| [aiogram-testing](./skills/aiogram-testing/SKILL.md) | `feed_update`, a fake `BaseSession`, fixtures, FSM assertions |
-
-### references
-
-- [core-guide](./skills/using-aiogram/references/core-guide.md) — detailed framework guide and migration examples
-
-- [telegram-quirks](./skills/using-aiogram/references/telegram-quirks.md) — documented limits and Telegram-side behaviour that surprises people
-- [recipes](./skills/using-aiogram/references/recipes.md) — 15 short canonical bot recipes
-
-## install
-
-Skills live under `skills/<skill-name>/SKILL.md`, which is both the
-[Codex Agent Skill](https://learn.chatgpt.com/docs/build-skills) layout and the location
-the [plugin manifest](https://developers.openai.com/codex/plugins/build) requires. So the
-repository works two ways: as a Codex plugin that installs the whole set, or as ordinary
-Agent Skills you symlink one at a time.
-
-### as a Codex plugin
-
-```bash
+```sh
 codex plugin marketplace add ballisarium/aiogram-skills
 codex plugin add aiogram-skills@aiogram-skills
 ```
 
-Start a new Codex task after installing so the skills are available from the beginning.
+Start a fresh session in your bot project. Check `/skills` for `using-aiogram` and
+`aiogram-…` entries. For a local checkout, pass its directory instead of
+`ballisarium/aiogram-skills` to the first command.
 
-### as Agent Skills
+### Skill folders (Codex, Claude Code and compatible agents)
 
-Codex discovers skills in `.agents/skills` (repository scope) and `$HOME/.agents/skills`
-(user scope).
+Clone once, then link the folders into your agent's skills directory. This example
+uses a POSIX shell and leaves existing entries untouched. Set `target` to the location
+you want from the table.
 
-#### user scope
+| Scope | Codex | Claude Code |
+|---|---|---|
+| All your projects | `$HOME/.agents/skills` | `$HOME/.claude/skills` |
+| Current bot project | `.agents/skills` | `.claude/skills` |
 
-```bash
-git clone https://github.com/ballisarium/aiogram-skills.git \
-  "$HOME/.local/share/aiogram-skills"
-
-mkdir -p "$HOME/.agents/skills"
-for skill in "$HOME/.local/share/aiogram-skills"/skills/*; do
-  ln -sfn "$skill" "$HOME/.agents/skills/$(basename "$skill")"
+```sh
+repo="$HOME/.local/share/aiogram-skills"
+target="$HOME/.agents/skills"
+git clone https://github.com/ballisarium/aiogram-skills.git "$repo"
+mkdir -p "$target"
+for dir in "$repo"/skills/*; do
+  [ -f "$dir/SKILL.md" ] || continue
+  link="$target/$(basename "$dir")"
+  if [ ! -e "$link" ] && [ ! -L "$link" ]; then
+    ln -s "$dir" "$link"
+  fi
 done
 ```
 
-#### repository scope
+If you already have a checkout, skip the clone and set `repo` to its absolute path.
+For one skill, copy its entire folder, including references, instead of linking the
+whole set. The guides work independently. The optional Python tools live in
+`using-aiogram`. Don't commit links to a personal home directory into a shared repo.
 
-```bash
-mkdir -p .agents/skills
-git submodule add https://github.com/ballisarium/aiogram-skills.git vendor/aiogram-skills
-for skill in vendor/aiogram-skills/skills/*; do
-  ln -sfn "../../$skill" ".agents/skills/$(basename "$skill")"
-done
-```
+## Try it
 
-#### one skill only
+In a project that imports aiogram, ask for something concrete:
 
-Symlink or copy just the directories you want; each `SKILL.md` stands alone, though the
-siblings cross-reference each other by name.
+- “Why does /cancel get saved as the user's name?”
+- “This button keeps spinning. Make a second tap harmless.”
+- “Test the order flow without contacting Telegram.”
 
-## compatible agents
+Selection depends on the host and the model. If the framework isn't visible, mention
+aiogram. To pick a guide explicitly, use `$` in Codex (plugin names may be prefixed)
+or `/aiogram-fsm` in [Claude Code](https://code.claude.com/docs/en/skills).
 
-`SKILL.md` with `name` and `description` frontmatter is a shared format. These skills are
-written to that contract and are known to load in:
+[Codex CLI 0.176+](https://learn.chatgpt.com/docs/build-skills) initially shows the
+model names and locations by default. To also include descriptions for one session,
+start with `codex -c features.omit_skill_descriptions=false`. This costs more context.
+For an aiogram-only project, you can instead add a hint to the project's agent instructions:
 
-| Agent | Location |
+> For this Telegram bot, use the relevant aiogram skill. Start with using-aiogram for startup, migrations or problems spanning several handlers.
+
+## Choose by symptom
+
+| Task | Guides |
 |---|---|
-| Codex CLI / ChatGPT | `.agents/skills/`, `$HOME/.agents/skills/` |
-| Claude Code | `.claude/skills/`, `~/.claude/skills/` |
+| Start a bot, review the API or migrate from 2.x | [using-aiogram](skills/using-aiogram/SKILL.md) |
+| Wrong handler, command or missing dependency | [routing](skills/aiogram-routing/SKILL.md) · [filters](skills/aiogram-filters/SKILL.md) · [middlewares](skills/aiogram-middlewares/SKILL.md) |
+| Forms, cancellation and navigation | [FSM](skills/aiogram-fsm/SKILL.md) · [Scenes](skills/aiogram-scenes/SKILL.md) |
+| Menus, repeated taps and entities | [keyboards](skills/aiogram-keyboards/SKILL.md) · [callback data](skills/aiogram-callback-data/SKILL.md) · [formatting](skills/aiogram-formatting/SKILL.md) |
+| Documents, photo batches and partial output | [files](skills/aiogram-files/SKILL.md) · [media groups](skills/aiogram-media-groups/SKILL.md) · [streaming](skills/aiogram-streaming/SKILL.md) |
+| Missing updates, failed requests or flood control | [webhooks](skills/aiogram-webhooks/SKILL.md) · [errors](skills/aiogram-errors/SKILL.md) · [rate limits](skills/aiogram-rate-limits/SKILL.md) |
+| Offline reproduction | [testing](skills/aiogram-testing/SKILL.md) |
 
-The lookup tools are plain Python scripts; any agent that can run a shell command can use
-them regardless of skill support.
+## Check the installed API
 
-## lookup tools
+The reference baseline is [aiogram 3.34.0](https://docs.aiogram.dev/en/v3.34.0/changelog.html)
+and [Telegram Bot API 10.5](https://core.telegram.org/bots/api). It isn't a requirement to
+upgrade a bot. Use the project's Python, not an unrelated global installation.
+Some APIs, especially Scenes and the [test toolkit](https://docs.aiogram.dev/en/v3.34.0/dispatcher/testing.html),
+vary between releases.
 
-`skills/using-aiogram/tools/` resolves the aiogram installed in the current environment. Nothing
-is hardcoded, so the tools stay correct across upgrades.
+From a checkout, with the bot's environment active:
 
-```bash
-python skills/using-aiogram/tools/check-version.py               # installed versions + drift check
-python skills/using-aiogram/tools/get-method.py sendMessage      # method -> args, types, return
-python skills/using-aiogram/tools/get-type.py Message            # type -> fields + shortcuts
-python skills/using-aiogram/tools/get-filter.py Command          # filter -> constructor signature
-python skills/using-aiogram/tools/get-router-api.py --observers  # every valid @router.<name>()
-python skills/using-aiogram/tools/get-exception.py --tree        # exception hierarchy
-python skills/using-aiogram/tools/search-source.py <pattern>     # grep installed aiogram source
-python skills/using-aiogram/tools/validate-example.py <path.md>  # execute a file's examples
+```sh
+tools=skills/using-aiogram/tools
+python "$tools/check-version.py"
+python "$tools/get-method.py" sendMessage
+python "$tools/get-type.py" CallbackQuery
+python "$tools/get-type.py" Message --shortcut answer
+python "$tools/get-filter.py" CommandStart
+python "$tools/get-router-api.py" --observer callback_query
+python "$tools/get-exception.py" TelegramRetryAfter
+python "$tools/search-source.py" resolve_used_update_types
 ```
 
-All support `--help`; most support `--list` and `--json`. They exit `1` on an unknown name
-or detected drift, so they compose into CI steps.
+`check-version.py` exits 1 for a different baseline, not a broken bot. A failed
+lookup also exits 1; an unavailable aiogram import exits 3 for inspection tools.
+Compare the bot method signature with the method model: a field with a model
+default can still be required by the Python call or by Telegram.
 
-Example:
+To check the bundled examples, run `python "$tools/validate-example.py" skills`.
+Use trusted Markdown only: this imports modules and runs Python blocks. It isn't
+a sandbox. The full set includes optional Redis and pytest examples.
 
-```console
-$ python skills/using-aiogram/tools/get-method.py sendMessage
-sendMessage  ->  aiogram.methods.SendMessage
-aiogram 3.31.0 | telegram bot api 10.3
-https://core.telegram.org/bots/api#sendmessage
+`--no-run` still resolves imports and checks declared arguments of method models
+and direct calls on typed bot and event parameters. It can catch a typo like
+`reply_makrup` even when a shortcut accepts extra keywords. It can't infer dynamic
+arguments, verify server rules or exercise handlers. For that last step, use the
+[offline tests](skills/aiogram-testing/SKILL.md).
 
-required arguments (2):
-  chat_id: int | str
-  text: str
-...
-returns: Message
-```
-
-Unknown names fail loudly with suggestions rather than inventing an answer:
-
-```console
-$ python skills/using-aiogram/tools/get-method.py sendmesage
-unknown name: 'sendmesage'
-
-did you mean:
-  sendMessage
-  sendRichMessage
-```
-
-## limitations
-
-- Written against **one** aiogram release. Run `check-version.py` first; it exits non-zero
-  when your installed version has drifted from the pins.
-- aiogram 2.x is not covered and never will be.
-- `aiogram-scenes` documents an API upstream calls experimental.
-- Payments, Telegram Passport, stickers, inline mode, and i18n
-  (`aiogram.utils.i18n`) are mentioned but have no dedicated skill.
-- The album aggregator, throttlers, and file caches shown in the skills are **application
-  code**, clearly labelled as such — aiogram ships none of them.
-
-## licence
-
-[MIT](./LICENSE).
+[MIT licence](LICENSE)

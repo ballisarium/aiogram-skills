@@ -1,4 +1,4 @@
 interface:
-  display_name: "aiogram filters"
-  short_description: "match exactly the intended updates"
-  default_prompt: "use $aiogram-filters to narrow this handler to the right events."
+  display_name: "aiogram: Commands and filters"
+  short_description: "Match commands, state and message content"
+  default_prompt: "Use $aiogram-filters to separate /start deep links from ordinary commands."

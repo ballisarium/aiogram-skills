@@ -23,11 +23,7 @@ from _common import (
 
 
 def observer_names() -> list[str]:
-    """The update types a Router can observe, read from a live Router instance.
-
-    This is the authoritative list of ``@router.<name>()`` decorators, and it is
-    exactly what ``Dispatcher.resolve_used_update_types()`` reports on.
-    """
+    """Registered observer names include local events, not just Telegram updates."""
     router_cls = import_module("aiogram").Router
     return sorted(router_cls().observers)
 
@@ -71,7 +67,7 @@ def main() -> int:
         description=(
             "Report the routing surface of the installed aiogram: every observer a "
             "Router exposes (the valid @router.<name>() decorators), plus the "
-            "constructor and public methods of Router, Dispatcher, and Bot."
+            "constructors and the public methods of Router and Dispatcher."
         ),
         epilog=(
             "examples:\n"
@@ -100,9 +96,10 @@ def main() -> int:
         print(f"middleware: router.{matched}.middleware(MyMiddleware())")
         print(f"outer:     router.{matched}.outer_middleware(MyMiddleware())")
         print()
-        print(
-            wrap(f"'{matched}' is a valid key for allowed_updates and for Update.event_type.", "")
-        )
+        if matched in import_module("aiogram.types").Update.model_fields:
+            print(wrap(f"'{matched}' is a Telegram update type for allowed_updates.", ""))
+        else:
+            print(f"'{matched}' is internal to aiogram; do not put it in allowed_updates.")
         return EXIT_OK
 
     if args.observers:

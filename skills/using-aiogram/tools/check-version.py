@@ -90,14 +90,14 @@ def main() -> int:
     if report["pinned_aiogram"] is None and report["pinned_bot_api"] is None:
         print("skill pin:      (none found in SKILL.md frontmatter)")
         return EXIT_OK
-    print(f"skill pins:     aiogram {report['pinned_aiogram']}, bot api {report['pinned_bot_api']}")
+    print(f"skill baseline: aiogram {report['pinned_aiogram']}, bot api {report['pinned_bot_api']}")
     if report["drift"]:
         print()
         print("DRIFT DETECTED:")
         for item in report["drift"]:
             print(f"  - {item}")
         print()
-        print("Re-verify examples against the installed version before trusting the skill.")
+        print("Verify the affected APIs here. A baseline mismatch does not require an upgrade.")
         return EXIT_NOT_FOUND
     print("status:         in sync")
     return EXIT_OK

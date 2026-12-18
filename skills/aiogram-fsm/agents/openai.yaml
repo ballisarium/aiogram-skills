@@ -1,4 +1,4 @@
 interface:
-  display_name: "aiogram fsm"
-  short_description: "multi-step conversations that clean up"
-  default_prompt: "use $aiogram-fsm to build this multi-step conversation."
+  display_name: "aiogram: Conversation state"
+  short_description: "Handle steps, cancellation and stored answers"
+  default_prompt: "Use $aiogram-fsm to make /cancel exit this form without saving it as input."

@@ -1,4 +1,4 @@
 interface:
-  display_name: "aiogram streaming"
-  short_description: "stream incremental output to Telegram"
-  default_prompt: "use $aiogram-streaming to stream this output into the chat."
+  display_name: "aiogram: Streaming and progress"
+  short_description: "Show partial responses and finish or stop them"
+  default_prompt: "Use $aiogram-streaming to stream generated text and handle a stop request."

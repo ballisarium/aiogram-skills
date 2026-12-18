@@ -1,4 +1,4 @@
 interface:
-  display_name: "aiogram webhooks"
-  short_description: "run behind an aiohttp webhook"
-  default_prompt: "use $aiogram-webhooks to deploy this bot behind a webhook."
+  display_name: "aiogram: Telegram webhooks"
+  short_description: "Trace HTTP delivery and verify webhook requests"
+  default_prompt: "Use $aiogram-webhooks to check why updates do not reach this webhook."
