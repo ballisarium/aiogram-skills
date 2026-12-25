@@ -1,9 +1,10 @@
 ---
 name: using-aiogram
 description: >
-  Use when building, reviewing or debugging a Python Telegram bot with aiogram 3, including
-  startup, polling, API calls and 2.x migrations. Look for aiogram imports, Router or Dispatcher
-  even if the prompt just says “the bot”. Not for Telethon or python-telegram-bot.
+  Use when building, reviewing or debugging a Python Telegram bot with aiogram 3, including a
+  new bot in an empty folder, startup, polling, API calls and 2.x migrations. Look for aiogram
+  imports, Router or Dispatcher even if the prompt just says “the bot”. Not for Telethon or
+  python-telegram-bot.
 metadata:
   aiogram: "3.34.0"
   bot_api: "10.5"
@@ -16,8 +17,21 @@ metadata:
 # Build on the bot's actual aiogram version
 
 Identify the framework in imports and dependencies. If another framework owns this bot,
-do not translate it to aiogram. In a new project, state the framework choice. Preserve the
-project's layout, delivery mode, configuration and language.
+do not translate it to aiogram. Preserve the project's layout, delivery mode, configuration
+and language.
+
+## Start a new bot
+
+A request for a Telegram bot with no project yet already implies aiogram: say so in one line
+and add it. If you must ask before adding a dependency, ask only that, still write the bot for
+aiogram and leave the install command to them. Never fall back to your own Bot API client or
+another library. Then:
+
+1. If the bot does more than answer one command, decide what people see, press and get before
+   writing handlers, with [bot logic](../aiogram-bot-logic/SKILL.md) if installed.
+2. Take the files, the token and the start command from [lifecycle](references/core-guide.md).
+   One file is enough until it gets hard to read. Never ask for a token in the chat.
+3. Check each call as below, then try the whole bot offline.
 
 ## Check the call before writing it
 
@@ -56,10 +70,11 @@ Use only the relevant guide, if installed. A focused fix doesn't need the whole 
 
 | Task | Guide |
 |---|---|
+| What the bot should say, menus, Back, forms, repeated taps, slow work | [Bot logic](../aiogram-bot-logic/SKILL.md) |
 | Start, stop, polling or 2.x migration | [Lifecycle](references/core-guide.md) |
 | Handler missed or unexpected | [Routing](../aiogram-routing/SKILL.md) · [filters](../aiogram-filters/SKILL.md) · [middleware and injection](../aiogram-middlewares/SKILL.md) |
-| Multi-step input, back or cancel | [FSM](../aiogram-fsm/SKILL.md) · [Scenes](../aiogram-scenes/SKILL.md) |
-| Menu, tap or broken text | [Keyboards](../aiogram-keyboards/SKILL.md) · [callback data](../aiogram-callback-data/SKILL.md) · [formatting](../aiogram-formatting/SKILL.md) |
+| Lost, mixed or stuck answers | [FSM](../aiogram-fsm/SKILL.md) · [Scenes](../aiogram-scenes/SKILL.md) |
+| Button layout, a spinning tap or broken text | [Keyboards](../aiogram-keyboards/SKILL.md) · [callback data](../aiogram-callback-data/SKILL.md) · [formatting](../aiogram-formatting/SKILL.md) |
 | Attachments or progress | [Files](../aiogram-files/SKILL.md) · [albums](../aiogram-media-groups/SKILL.md) · [streaming](../aiogram-streaming/SKILL.md) |
 | Missing updates, duplicates after timeouts or 429s | [Webhooks](../aiogram-webhooks/SKILL.md) · [errors](../aiogram-errors/SKILL.md) · [rate limits](../aiogram-rate-limits/SKILL.md) |
 | Reproduce without Telegram | [Testing](../aiogram-testing/SKILL.md) |

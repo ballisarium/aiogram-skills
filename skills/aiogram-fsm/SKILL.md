@@ -16,7 +16,9 @@ metadata:
 # Follow one conversation key
 
 Map entry, valid input, invalid input, cancellation and completion. Decide which
-data each transition keeps. Don't add a state machine to a stateless command.
+data each transition keeps. Don't add a state machine to a stateless command or a menu.
+For what Back, /start and a correction should do to a form, see
+[bot logic](../aiogram-bot-logic/SKILL.md), if installed.
 
 ## Transitions
 

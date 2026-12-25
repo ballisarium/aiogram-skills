@@ -17,8 +17,9 @@ metadata:
 # Debug a scene transition
 
 The Scenes API is experimental. Check the project's installed `aiogram.fsm.scene`
-instead of introducing it for an ordinary form. Record the triggering event, active
-state, stored data and history before and after each transition.
+instead of introducing it for an ordinary form. If installed,
+[bot logic](../aiogram-bot-logic/SKILL.md) has one without scenes. Record the triggering
+event, active state, stored data and history before and after each transition.
 
 ## Enter through the right route
 

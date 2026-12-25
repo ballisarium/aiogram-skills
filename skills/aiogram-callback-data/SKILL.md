@@ -61,8 +61,12 @@ async def page(query: CallbackQuery, callback_data: Page) -> None:
 - `query.message` may be inaccessible or absent. Edit an accessible `Message` or
   use `inline_message_id` if supported. Bot API 10.5 settings can select the latter
   even for bot-sent messages. Don't guess the chat from the sender.
-- Put a stale-data fallback after specific handlers, including child routers. Test
-  malformed data, an old menu and a repeated tap: feedback, no unintended changes.
+- Put a stale-data fallback after specific handlers, including child routers. An unfiltered
+  handler registered earlier takes every tap. Test malformed data, an old menu and a repeated
+  tap: feedback, no unintended changes.
+
+If installed: [bot logic](../aiogram-bot-logic/SKILL.md) for what an old button opens and what
+a second tap shows, [routing](../aiogram-routing/SKILL.md) for handler order.
 
 [Factory and filter](https://docs.aiogram.dev/en/v3.34.0/dispatcher/filters/callback_data.html) ·
 [CallbackQuery](https://core.telegram.org/bots/api#callbackquery) ·

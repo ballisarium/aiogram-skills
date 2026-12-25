@@ -92,7 +92,9 @@ async def switch_page(callback: CallbackQuery, callback_data: Menu) -> None:
 
 In this example the form owns the whole state for this key. A new `/register`
 intentionally discards the old attempt. A different flow sharing that key would
-need a narrower entry condition. Handle exit commands before free-form input.
+need a narrower entry condition. Handle exit commands before free-form input. For Back,
+corrections, a summary and a safe confirm start from the
+[booking form](../../aiogram-bot-logic/references/forms.md), if installed.
 
 ```python
 from aiogram import F, Router

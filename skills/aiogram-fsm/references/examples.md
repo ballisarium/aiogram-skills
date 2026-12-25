@@ -7,7 +7,9 @@ objects and does not connect.
 
 This demo owns the whole key. It accepts two text messages and discards them on
 completion. For a real submission, validate and save the values before clearing the
-draft. The exit handler is scoped to this form so it cannot cancel another flow.
+draft. The exit handler is scoped to this form so it cannot cancel another flow. For a form
+that people fill in, with Back, corrections and a summary, start from the
+[booking form](../../aiogram-bot-logic/references/forms.md), if installed.
 
 ```python
 from aiogram import F, Router

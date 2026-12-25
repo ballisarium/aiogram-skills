@@ -42,6 +42,9 @@ user URLs from the bot server or forward credentials to untrusted destinations.
 Test with a fake stream larger than its declared size and check the actual outgoing
 method for a reused ID. [Bounded download and photo cache](references/examples.md)
 
+For a file that comes back changed, with a status, Stop and a reason if it fails, start from
+[files and slow work](../aiogram-bot-logic/references/jobs.md), if installed.
+
 [Uploads](https://docs.aiogram.dev/en/v3.34.0/api/upload_file.html) ·
 [Downloads](https://docs.aiogram.dev/en/v3.34.0/api/download_file.html) ·
 [Telegram restrictions](https://core.telegram.org/bots/api#sending-files)

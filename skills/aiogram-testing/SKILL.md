@@ -30,6 +30,10 @@ For those, drive a full update through the actual dispatcher.
   results. A fake token alone doesn't stop network requests.
   [Portable example](references/recording-session.md).
 
+To meet the finished bot the way a person does, with double taps, Back and old messages, run
+the offline walk from [bot logic](../aiogram-bot-logic/SKILL.md), if installed. It finds dead
+ends; the tests here pin exact behaviour.
+
 ## Make a false positive difficult
 
 - Build fresh routers per dispatcher. One that a module keeps can be attached only once,

@@ -34,6 +34,19 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
+A new project also needs `requirements.txt` with the installed release, such as
+`aiogram==3.34.0`, and a `.gitignore` with `.venv/`, `.env` and local data files. Tell the
+owner to get a token from [@BotFather](https://t.me/BotFather) and to put it in the environment:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+BOT_TOKEN=... .venv/bin/python bot.py
+```
+
+In PowerShell the interpreter is `.venv\Scripts\python`, and the token is set with
+`$env:BOT_TOKEN = "..."`.
+
 The context manager owns the session here. Otherwise `start_polling` closes it by
 default. Inside a running event loop, await the async entry point; don't nest
 `asyncio.run` or `run_polling`.

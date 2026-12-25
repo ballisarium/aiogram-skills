@@ -1,9 +1,9 @@
 ---
 name: aiogram-keyboards
 description: >
-  Use when building or fixing aiogram 3 Telegram menus, inline or reply keyboards,
-  pagination, Mini App buttons or editing an existing message. For decoding taps use
-  aiogram-callback-data.
+  Use when laying out aiogram 3 inline or reply keyboards, page buttons, Mini App buttons or
+  editing an existing message. For what a menu offers and where Back leads use
+  aiogram-bot-logic. For decoding taps use aiogram-callback-data.
 metadata:
   aiogram: "3.34.0"
   bot_api: "10.5"
@@ -14,6 +14,9 @@ metadata:
 ---
 
 # Choose the interaction first
+
+This guide covers buttons and edits. If the question is which screens to show or where Back
+goes, start with [bot logic](../aiogram-bot-logic/SKILL.md), if installed.
 
 | What the user should do | Use |
 |---|---|
