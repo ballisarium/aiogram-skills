@@ -5,6 +5,7 @@ not resolve every bot default. It models only a basic private-chat text response
 configure other results explicitly. Rebuild the dispatcher for each test. Run the
 block as a script, or use pytest-asyncio with `--asyncio-mode=auto`.
 
+<!-- example: main -->
 ```python
 import asyncio
 from datetime import datetime, timezone

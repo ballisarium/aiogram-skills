@@ -4,6 +4,7 @@ For aiogram 3.34.0. This signup flow owns its FSM key and accepts entry only whe
 Run the block as a script. The offline check replaces outbound requests; the example
 uses a fresh registry and router per dispatcher.
 
+<!-- example: main -->
 ```python
 import asyncio
 from datetime import datetime, timezone

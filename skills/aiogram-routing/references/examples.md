@@ -5,6 +5,7 @@ results, not outgoing chat messages. Run this block as a script to check a match
 a fallback and an unhandled edit. Replace the routers with the real registration
 order when debugging; use a fake session if any handler makes API calls.
 
+<!-- example: main -->
 ```python
 import asyncio
 from datetime import datetime, timezone

@@ -10,6 +10,8 @@ under a non-``__main__`` name, so an ``if __name__ == "__main__":`` guard keeps
 Per-block behaviour is set with an HTML comment on the line before the fence:
 
 * ``<!-- example: run -->``    execute the block (this is the default)
+* ``<!-- example: main -->``   execute it as a script, for a ``__main__`` block that is an
+  offline check
 * ``<!-- example: static -->`` syntax, imports, attributes and declared API calls
 * ``<!-- example: skip -->``   syntax only; use for deliberate anti-patterns
 """
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import importlib
 import importlib.util
 import inspect
@@ -25,6 +28,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import types
 import typing
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -35,14 +39,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _common import EXIT_NOT_FOUND, EXIT_OK, ToolError, emit_json, instance_members, run
 
 FENCE = re.compile(r"^```(?P<info>[^\n]*)$")
-MARKER = re.compile(r"<!--\s*example:\s*(?P<mode>run|static|skip)\s*-->")
-MODES = ("run", "static", "skip")
+MARKER = re.compile(r"<!--\s*example:\s*(?P<mode>run|main|static|skip)\s*-->")
+MODES = ("run", "main", "static", "skip")
 FAKE_TOKEN = "123456:AAExampleTokenNotRealDoNotUse"
 TIMEOUT_SECONDS = 60
 
 # Executed inside the subprocess before the example. Blocks outbound sockets so a
 # stray network call fails loudly instead of reaching Telegram.
 PRELUDE = """
+import runpy
 import socket
 import sys
 
@@ -60,12 +65,9 @@ socket.create_connection = lambda *a, **k: (_ for _ in ()).throw(
     RuntimeError("network access is blocked while validating skill examples")
 )
 
-path = sys.argv[1]
-with open(path, encoding="utf-8") as handle:
-    source = handle.read()
-
-namespace = {"__name__": "__skill_example__", "__file__": path}
-exec(compile(source, path, "exec"), namespace)
+path, name = sys.argv[1:]
+sys.argv = [path]
+runpy.run_path(path, run_name=name)
 """
 
 
@@ -219,25 +221,64 @@ def _model_fields(cls: type) -> dict[str, Any]:
     return fields if isinstance(fields, dict) else {}
 
 
-def _field_type(cls: type, attribute: str) -> type | None:
-    """The aiogram class a model field resolves to, ignoring ``| None``.
+def _allowed_types(annotation: Any) -> list[Any]:
+    """Every type an annotation allows except ``None``, or nothing if one is unknown."""
+    pending: list[Any] = [annotation]
+    found: list[Any] = []
+    while pending:
+        annotation = pending.pop(0)
+        annotation = getattr(annotation, "__value__", annotation)  # a named alias
+        origin = typing.get_origin(annotation)
+        if origin in (typing.Union, types.UnionType):
+            pending += typing.get_args(annotation)
+        elif origin is typing.Annotated:
+            pending.append(typing.get_args(annotation)[0])
+        elif isinstance(origin or annotation, type):
+            found.append(annotation)
+        else:
+            return []
+    return [kind for kind in found if kind is not type(None)]
 
-    Returns ``None`` when the field is absent, is not a model, or is a union of
-    several models -- in those cases the chain walk stops rather than guessing.
-    """
-    fields = _model_fields(cls)
-    if attribute not in fields:
-        return None
-    annotation = fields[attribute].annotation
-    candidates = [
-        arg
-        for arg in (typing.get_args(annotation) or [annotation])
-        if isinstance(arg, type) and arg is not type(None)
-    ]
-    if len(candidates) != 1:
-        return None
-    resolved = candidates[0]
-    return resolved if _model_fields(resolved) else None
+
+def _value_types(cls: type, attribute: str) -> list[Any]:
+    """What a model field or an annotated property holds. Nothing for a method or a guess."""
+    if attribute in _model_fields(cls):
+        return _allowed_types(_model_fields(cls)[attribute].annotation)
+    member = inspect.getattr_static(cls, attribute, None)
+    if isinstance(member, property) and member.fget:
+        with contextlib.suppress(NameError, KeyError, TypeError):
+            names = vars(importlib.import_module("aiogram"))  # they are imported for typing only
+            hints = typing.get_type_hints(member.fget, localns=names)
+            return _allowed_types(hints["return"])
+    return []
+
+
+def _class_of(kind: Any) -> type:
+    """``list`` for ``list[PhotoSize]``, the class itself for a plain class."""
+    found: type = typing.get_origin(kind) or kind
+    return found
+
+
+def _can_be_called(kind: Any) -> bool:
+    return any("__call__" in vars(base) for base in _class_of(kind).__mro__)
+
+
+def _item_types(kind: Any) -> list[Any]:
+    """The types of the elements of a list. Nothing for other containers."""
+    arguments = typing.get_args(kind)
+    return _allowed_types(arguments[0]) if _class_of(kind) is list and arguments else []
+
+
+def _is_position(index: ast.expr) -> bool:
+    """Whether it is a number such as -1. A name can hold a slice, which gives a list."""
+    with contextlib.suppress(ValueError):
+        return isinstance(ast.literal_eval(index), int)
+    return False
+
+
+def _together(parts: list[list[Any]]) -> list[Any]:
+    """All alternatives, or nothing as soon as one of them is unknown."""
+    return [kind for part in parts for kind in part] if all(parts) else []
 
 
 def _member_exists(cls: type, attribute: str) -> bool:
@@ -289,8 +330,10 @@ def check_attributes(block: Block) -> str | None:
     Handler bodies are not executed by :func:`execute` -- the decorator only registers
     them -- so a typo like ``message.answr(...)`` would otherwise slip through. This
     resolves each parameter annotated with an imported aiogram class and checks every
-    attribute read against the real class. Parameters that are reassigned inside the
-    function are skipped, so shadowing cannot produce a false positive.
+    attribute read against the real class, also behind fields and list items such as
+    ``message.photo[-1].file_id``. A field that can hold several classes, such as
+    ``CallbackQuery.message``, needs the attribute on one of them. Parameters that are
+    reassigned inside the function are skipped, so shadowing cannot produce a false positive.
     """
     tree = ast.parse(block.source)
     symbols = _known_symbols(tree)
@@ -335,46 +378,43 @@ def check_attributes(block: Block) -> str | None:
             ):
                 typed.pop(inner.args[0].id, None)
 
+        calls = {id(call.func): call for call in ast.walk(node) if isinstance(call, ast.Call)}
         for inner in ast.walk(node):
-            if (
-                isinstance(inner, ast.Call)
-                and isinstance(inner.func, ast.Attribute)
-                and isinstance(inner.func.value, ast.Name)
-            ):
-                owner = typed.get(inner.func.value.id)
-                member = getattr(owner, inner.func.attr, None) if owner else None
-                if error := _check_call(inner, member):
-                    problems.append(error)
             if not isinstance(inner, ast.Attribute):
                 continue
 
-            # Flatten `a.b.c` into (base_name, ["b", "c"]).
-            chain: list[str] = []
+            # Take `a.b[0].c` apart into its base name and the steps after it.
+            steps: list[ast.Attribute | ast.Subscript] = []
             cursor: ast.expr = inner
-            while isinstance(cursor, ast.Attribute):
-                chain.append(cursor.attr)
+            while isinstance(cursor, ast.Attribute | ast.Subscript):
+                steps.insert(0, cursor)
                 cursor = cursor.value
-            if not isinstance(cursor, ast.Name):
-                continue
-            chain.reverse()
-
-            cls = typed.get(cursor.id)
-            if cls is None:
+            if not isinstance(cursor, ast.Name) or cursor.id not in typed:
                 continue
 
-            path = cursor.id
-            for attribute in chain:
-                if not _member_exists(cls, attribute):
-                    problems.append(
-                        f"{node.name}(): {path}.{attribute} does not exist on "
-                        f"{cls.__name__} (block line {inner.lineno})"
-                    )
-                    break
-                path = f"{path}.{attribute}"
-                next_cls = _field_type(cls, attribute)
-                if next_cls is None:
-                    break  # not a model field; stop rather than guess
-                cls = next_cls
+            kinds: list[Any] = [typed[cursor.id]]
+            for step in steps:
+                if isinstance(step, ast.Subscript):
+                    if not isinstance(step.slice, ast.Slice):
+                        items = [_item_types(kind) for kind in kinds]
+                        kinds = _together(items) if _is_position(step.slice) else []
+                    continue
+                where = f"(block line {step.lineno})"
+                classes = [_class_of(kind) for kind in kinds]
+                owners = [cls for cls in classes if _member_exists(cls, step.attr)]
+                if not owners:
+                    if classes:
+                        names = " or ".join(cls.__name__ for cls in classes)
+                        path = ast.unparse(step)
+                        problems.append(f"{node.name}(): {path} does not exist on {names} {where}")
+                    break  # nothing here, or not known; stop rather than guess
+                kinds = _together([_value_types(cls, step.attr) for cls in owners])
+                if step is inner and (call := calls.get(id(inner))):
+                    if kinds and not any(map(_can_be_called, kinds)):
+                        path = ast.unparse(step)
+                        problems.append(f"{node.name}(): {path} is a value, not a method {where}")
+                    errors = [_check_call(call, getattr(cls, step.attr, None)) for cls in owners]
+                    problems += [error for error in errors[:1] if error and all(errors)]
     return "; ".join(dict.fromkeys(problems)) if problems else None
 
 
@@ -385,9 +425,10 @@ def execute(block: Block) -> str | None:
         example.write_text(block.source, encoding="utf-8")
         driver = Path(tmp) / "driver.py"
         driver.write_text(PRELUDE, encoding="utf-8")
+        name = "__main__" if block.mode == "main" else "__skill_example__"
         try:
             completed = subprocess.run(
-                [sys.executable, str(driver), str(example)],
+                [sys.executable, str(driver), str(example), name],
                 capture_output=True,
                 text=True,
                 timeout=TIMEOUT_SECONDS,
@@ -471,6 +512,7 @@ def main() -> int:
         epilog=(
             "block modes, set with an HTML comment above the fence:\n"
             "  <!-- example: run -->     execute the block (default)\n"
+            "  <!-- example: main -->    execute it as a script, for an offline self-check\n"
             "  <!-- example: static -->  check imports and API usage without execution\n"
             "  <!-- example: skip -->    syntax only, for deliberate anti-patterns\n"
             "\n"
@@ -488,7 +530,7 @@ def main() -> int:
     parser.add_argument(
         "--no-run",
         action="store_true",
-        help="downgrade every 'run' block to 'static' (fast pre-check)",
+        help="check 'run' and 'main' blocks without executing them (fast pre-check)",
     )
     args = parser.parse_args()
 
@@ -498,7 +540,8 @@ def main() -> int:
 
     if args.no_run:
         blocks = [
-            Block(b.path, b.line, "static" if b.mode == "run" else b.mode, b.source) for b in blocks
+            Block(b.path, b.line, "skip" if b.mode == "skip" else "static", b.source)
+            for b in blocks
         ]
 
     summary = Summary([check(block) for block in blocks])
