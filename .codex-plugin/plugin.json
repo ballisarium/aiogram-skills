@@ -1,7 +1,7 @@
 {
   "name": "aiogram-skills",
-  "version": "0.2.0",
-  "description": "Build, debug and test Telegram bots against the project's own aiogram 3 installation.",
+  "version": "0.3.0",
+  "description": "Build Telegram bots people can use, and check them offline against the project's own aiogram 3.",
   "author": {
     "name": "ballisarium",
     "url": "https://github.com/ballisarium"
@@ -21,15 +21,15 @@
   "interface": {
     "displayName": "aiogram for Telegram bots",
     "shortDescription": "Build and debug Telegram bots with aiogram 3",
-    "longDescription": "Choose a focused guide for the current task, inspect real signatures and defaults in the bot's Python environment, and test handler behaviour offline. Includes 16 skills, optional examples and 8 Python tools. No running bot or Telegram credentials required.",
+    "longDescription": "Plan what people see and press, inspect real signatures and defaults in the bot's Python environment, and walk through the finished bot offline. Includes 17 skills, optional examples and 9 Python tools. No running bot or Telegram credentials required.",
     "developerName": "ballisarium",
     "category": "developer tools",
     "capabilities": [],
     "defaultPrompt": [
-      "Build a Telegram bot with aiogram 3 and a /start command.",
+      "Make a Telegram bot for booking a haircut.",
       "Why does /cancel get saved as the user's name?",
       "Fix the spinning inline button without sending another message.",
-      "Test this bot's menu without connecting to Telegram."
+      "Walk through this bot offline and show where people get stuck."
     ]
   }
 }
