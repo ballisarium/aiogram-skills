@@ -21,7 +21,10 @@ A URL or reply-keyboard button doesn't send `callback_data`.
 - A fixed action can use a string and `F.data == "refresh"`. For structured data,
   share a `CallbackData` class between producer and filter. Keep the prefix unique
   and fields small. Builders pack the object; a raw `InlineKeyboardButton` needs
-  `.pack()`. Field order and separator are part of the wire format.
+  `.pack()`. The number and order of fields and the separator are part of the wire format:
+  a new field, even with a default, rejects buttons already sent. Change the prefix then.
+  Before 3.19 an empty string in a field like `query: str = ""` didn't unpack, so the tap
+  matched no handler.
 - Telegram allows **1–64 UTF-8 bytes**, including prefix and separators. Use an ID,
   not user text or a secret. Test the largest actual value and round-trip it.
 

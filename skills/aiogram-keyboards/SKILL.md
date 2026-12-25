@@ -21,7 +21,8 @@ metadata:
 | Act on this message | `InlineKeyboardMarkup(inline_keyboard=[[...]])` with one action per button: `callback_data`, `url`, `web_app`, etc. Check chat restrictions. |
 | Navigate a dynamic list | Build fresh rows with `InlineKeyboardBuilder`, then `adjust(...)` and `as_markup()`. Validate page bounds against current data. |
 
-Use explicit rows for static layouts. Never mix reply and inline builders. Inline
+Use explicit rows for static layouts. In a builder call `adjust(...)` for the list first,
+then add the footer with `row(...)`. Never mix reply and inline builders. Inline
 `web_app` buttons need a private user–bot chat and don't work on business or ephemeral
 messages. Check newer options against the installed version: `disabled` takes a
 `DisabledButton`, not a boolean. Show the applied selection, not just the requested one.
@@ -29,7 +30,9 @@ messages. Check newer options against the installed version: `disabled` takes a
 ## Update the right surface
 
 Use `edit_text` for text, `edit_caption` for a caption, `edit_media` for media and
-`edit_reply_markup` for controls only. Supply the intended inline keyboard on edits.
+`edit_reply_markup` for controls only. A new photo takes its caption along:
+`edit_media(InputMediaPhoto(media=..., caption=...))`. An ephemeral message has
+`message_id` 0 and its own `edit_ephemeral_*` methods. Supply the intended inline keyboard on edits.
 Keep the actual message ID and business context. Inline-only targets need the
 corresponding `bot.edit_message_*` with `inline_message_id`; success can be `True`.
 
@@ -58,10 +61,11 @@ async def clock(message: Message) -> None:
 
 @router.callback_query(F.data == "refresh")
 async def refresh(callback: CallbackQuery) -> None:
-    if not isinstance(callback.message, Message):
-        await callback.answer("This menu is no longer available.", show_alert=True)
-        return
     await callback.answer()
+    if not isinstance(callback.message, Message):  # too old to edit
+        if callback.message:
+            await callback.message.answer("World clock", reply_markup=clock_menu())
+        return
     try:
         await callback.message.edit_reply_markup(reply_markup=clock_menu())
     except TelegramBadRequest as exc:

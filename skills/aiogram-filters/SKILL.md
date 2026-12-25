@@ -28,7 +28,8 @@ metadata:
 - Use `async def` for async checks. A sync wrapper returning a coroutine could
   incorrectly pass on older versions; 3.33+ raises `TypeError`. Test a denied case.
 - `F.text` includes commands. `Command` also checks captions and validates bot mentions
-  by default. Use `StateFilter(None)` for idle only. A membership transition such as
+  by default. Use `StateFilter(None)` for idle only; it also passes without an FSM context.
+  A membership transition such as
   `ChatMemberUpdatedFilter(IS_NOT_MEMBER >> IS_MEMBER)` needs the correct observer and rights.
 
 ## Route a start payload before the fallback
@@ -50,7 +51,8 @@ async def start(message: Message) -> None:
 ```
 
 For encoded links pair `deep_link=True` with `deep_link_encoded=True`; don't decode
-`command.args` again. Try plain, valid and malformed inputs on the installed release.
+`command.args` again. Validate the decoded value: characters outside the alphabet are
+skipped. Try plain, valid and malformed inputs on the installed release.
 Use a fake bot for mentions: the filter can fetch the bot's usernames.
 
 [Filters](https://docs.aiogram.dev/en/v3.34.0/dispatcher/filters/index.html) ·

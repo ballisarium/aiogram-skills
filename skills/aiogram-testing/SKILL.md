@@ -32,7 +32,8 @@ For those, drive a full update through the actual dispatcher.
 
 ## Make a false positive difficult
 
-- Build fresh routers per dispatcher. Preserve registration order and production
+- Build fresh routers per dispatcher. One that a module keeps can be attached only once,
+  so import that module anew for each test. Preserve registration order and production
   defaults. Replace external services and storage at their injection points.
 - Assert **which** handler ran, exact outgoing method, target, fields, count and
   resulting state. For a callback, click the button the bot actually produced.

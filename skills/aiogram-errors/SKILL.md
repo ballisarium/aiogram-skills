@@ -21,7 +21,8 @@ Check the failed method and target, not just a status code.
 | Evidence | Response |
 |---|---|
 | `TelegramBadRequest` | Correct the payload, message kind, target or permissions. Only treat “message is not modified” as success for an edit whose desired state is already present. |
-| `TelegramForbiddenError` or `TelegramNotFound` | Stop retrying that target. A 403 alone doesn't prove a user blocked the bot. |
+| `TelegramForbiddenError` | Stop retrying that chat. A 403 alone doesn't prove a user blocked the bot. |
+| `TelegramNotFound` | Check the method, token and API server. A missing chat or message is a 400 such as “chat not found”. |
 | `TelegramMigrateToChat` | Use `migrate_to_chat_id`; reconcile stored chat references before retrying. |
 | `TelegramRetryAfter` | Honour `retry_after` in seconds. Bound retries of a known rejection. |
 | `TelegramEntityTooLarge` | Change the input, not the delay. Check subclasses before catching a parent. |

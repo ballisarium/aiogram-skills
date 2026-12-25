@@ -20,8 +20,9 @@ data each transition keeps. Don't add a state machine to a stateless command.
 
 ## Transitions
 
-- Inject `state: FSMContext` by name. Use `StateFilter(None)` for idle-only entry;
-  no state filter matches **every** state. Place exits before broad text handlers.
+- Inject `state: FSMContext` by name. Use `StateFilter(None)` for idle-only entry; it
+  also passes for updates without a state context. No state filter matches **every**
+  state. Place exits before broad text handlers.
   Guard each step by state and input type. Invalid input should keep the right step.
 - `await state.update_data(...)` merges data. `await state.set_state(...)` changes
   only the state; even `set_state(None)` keeps answers. `await state.clear()` removes

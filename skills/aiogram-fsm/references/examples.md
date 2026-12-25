@@ -106,7 +106,9 @@ dispatcher = Dispatcher(storage=storage, events_isolation=storage.create_isolati
 - `state_ttl` and `data_ttl` expire abandoned dialogs; the two expire independently.
 - `with_bot_id=True` keeps several bots in one database apart. `with_destiny=True` is required
   by Scenes history; without it the key builder raises `ValueError`.
-- Changing key-builder options renames every stored key, which resets active dialogs.
+- Changing key-builder options doesn't rename stored keys. The bot looks for new ones, so the
+  affected dialogs start over and the old keys stay until they expire.
 - `create_isolation()` returns a `RedisEventIsolation` sharing the connection and key builder,
-  so replicas serialise updates per key. A shared lock does not make separate
-  `MemoryStorage` instances agree: replicas need shared storage as well.
+  so replicas serialise updates per key. The lock expires after 60 seconds by default and
+  isn't renewed: keep handlers shorter or pass `lock_kwargs={"timeout": ...}`. A shared lock
+  does not make separate `MemoryStorage` instances agree: replicas need shared storage as well.

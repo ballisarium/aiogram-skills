@@ -12,7 +12,7 @@ import logging
 import traceback
 
 from aiogram import Router
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import ClientDecodeError, TelegramAPIError
 from aiogram.types import ErrorEvent
 
 router = Router()
@@ -31,21 +31,24 @@ async def apologise(event: ErrorEvent) -> None:
     if event.update.message is not None:
         try:
             await event.update.message.answer("The operation could not be confirmed.")
-        except TelegramAPIError as exc:
+        except (TelegramAPIError, ClientDecodeError) as exc:
             report(exc)
 ```
 
 ## A known flood rejection versus a lost response
 
-For a direct send with no hidden retries, `False` means the destination is unavailable.
-Network failures, ambiguous responses and exhausted budgets propagate. This example
-assumes the flood rejection applies to this exact send, not a later step in a workflow.
+For a direct send with no hidden retries, `False` means this chat doesn't accept messages
+from the bot. Everything else propagates: a missing chat, network failures, ambiguous
+responses and exhausted budgets. So does a 404, which
+[Telegram's server](https://github.com/tdlib/telegram-bot-api/blob/master/telegram-bot-api/Client.cpp)
+returns for an unknown method, not for a missing chat. This example assumes the flood
+rejection applies to this exact send, not a later step in a workflow.
 
 ```python
 import asyncio
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramForbiddenError, TelegramNotFound, TelegramRetryAfter
+from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 
 async def send_reliably(
     bot: Bot, chat_id: int, text: str, attempts: int = 3, max_wait: float = 2.0
@@ -56,7 +59,7 @@ async def send_reliably(
         try:
             await bot.send_message(chat_id=chat_id, text=text, parse_mode=None)
             return True
-        except (TelegramForbiddenError, TelegramNotFound):
+        except TelegramForbiddenError:
             return False
         except TelegramRetryAfter as exc:
             if attempt + 1 == attempts or exc.retry_after > max_wait:

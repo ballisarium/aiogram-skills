@@ -7,8 +7,9 @@ Each block stands alone. Include the relevant router once, ahead of broad fallba
 The visible Telegram command menu doesn't register handlers or grant permissions.
 Match `/start` with arguments before the generic start. Pair `encode=True` with
 `deep_link_encoded=True`; decoding twice corrupts valid data. Treat the result as
-untrusted input, not proof of identity. On older releases test malformed links:
-3.32 fixed invalid base64url escaping the filter.
+untrusted input, not proof of identity. Validate the decoded value: characters outside the
+alphabet are skipped, so `/start YWJj!!!` arrives as `abc`. Before 3.32 some malformed links
+raised an error in the filter.
 
 ```python
 from aiogram import Bot, Router
@@ -39,10 +40,11 @@ async def say(message: Message, command: CommandObject) -> None:
 
 ## Page selection in one message
 
-Read-only, chat-bound menu. The handler answers the query itself. Inline-only and
-inaccessible targets get feedback instead of an attempted edit. For a private action
-verify the owner and revision in application state first. Route retired payloads to
-a final fallback, not a broad handler on a parent router.
+Read-only, chat-bound menu of one level. The handler answers the query itself and sends a
+new menu if the old message can't be edited. For a private action verify the owner and
+revision in application state first. Route retired payloads to a final fallback, not a broad
+handler on a parent router. For nested menus, lists and Back start from the
+[catalogue](../../aiogram-bot-logic/references/menus.md), if installed.
 
 ```python
 from typing import Literal
@@ -72,18 +74,18 @@ async def open_menu(message: Message) -> None:
 
 @router.callback_query(Menu.filter())
 async def switch_page(callback: CallbackQuery, callback_data: Menu) -> None:
-    if not isinstance(callback.message, Message):
-        await callback.answer("This menu is no longer available.", show_alert=True)
-        return
     await callback.answer()
     page = callback_data.page
-    try:
-        await callback.message.edit_text(
-            f"Menu — {page}", parse_mode=None, reply_markup=build_menu(page)
-        )
-    except TelegramBadRequest as exc:
-        if "message is not modified" not in exc.message.casefold():
-            raise
+    text, markup = f"Menu — {page}", build_menu(page)
+    if isinstance(callback.message, Message):
+        try:
+            await callback.message.edit_text(text, parse_mode=None, reply_markup=markup)
+            return
+        except TelegramBadRequest as exc:
+            if "message is not modified" in exc.message.casefold():
+                return
+    if callback.message:  # deleted or too old to edit
+        await callback.message.answer(text, parse_mode=None, reply_markup=markup)
 ```
 
 ## Restartable form
