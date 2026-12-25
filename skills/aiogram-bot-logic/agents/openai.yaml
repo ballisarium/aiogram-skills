@@ -1,0 +1,4 @@
+interface:
+  display_name: "aiogram: Bot logic and navigation"
+  short_description: "Plan menus, forms and Back, then walk the bot"
+  default_prompt: "Use $aiogram-bot-logic to build a booking bot and walk through it offline."
